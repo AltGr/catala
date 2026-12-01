@@ -275,11 +275,12 @@ module Flags = struct
           ~doc:"Disable all the warnings emitted by the compiler."
 
     let lints =
-      let names flag ~doc = value & opt_all lint_opt [] & info [flag] ~doc in
+      let lst = Conv.
+      let names flag ~doc = value & opt_all (list lint_opt) [] & info [flag] ~doc in
       (* Disabling comes last, so that it takes precedence *)
       let make enable disable =
-        List.map (fun l -> l, true) enable
-        @ List.map (fun l -> l, false) disable
+        List.concat_map (List.map (fun l -> l, true)) enable
+        @ List.concat_map (List.map (fun l -> l, false)) disable
       in
       let alts = Arg.doc_alts (List.map lint_name all_lints) in
       Term.(

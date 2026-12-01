@@ -164,18 +164,31 @@ let backends =
       List.map (fun bk -> backend_name bk, [bk]) all_backends
       @ ["all", all_backends]
     in
-    Conv.of_conv
-      (list (enum names))
-      ~completion:
-        (Completion.make
-        @@ fun _ctx ~token ->
-        Ok
-          (List.filter_map
-             (fun (s, _bk) ->
-               if String.starts_with ~prefix:token s then
-                 Some (Arg.Completion.string s)
-               else None)
-             names))
+    let completion =
+      Completion.make @@ fun _ctx ~token ->
+      let pfx, token = match List.rev (String.split_on_char ',' token) with
+        | [] -> [], ""
+        | token :: rest -> rest, token
+      in
+      let names =
+        List.filter_map
+          (fun (s, _bk) ->
+             if List.mem s pfx || (s = "all" && pfx <> []) || List.mem "all" pfx
+             then None
+             else Some s)
+          names
+      in
+      if names = [] then Ok [Arg.Completion.string (String.concat "," (List.rev pfx))]
+      else match
+          List.filter (String.starts_with ~prefix:token) names,
+          names
+        with
+        | ["all"], _ -> Ok [Arg.Completion.string "all"]
+        | [s], [] ->
+          Ok [Arg.Completion.string s; Arg.Completion.string (s ^ ",")]
+        | cs -> 
+    in
+    Conv.of_conv (list (enum names)) ~completion
   in
   let arg =
     Arg.(
